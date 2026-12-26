@@ -25,7 +25,7 @@ static class Probe
 			// The workaround: MAUI gives this badge a margin of 0,-4,-4,0, which puts it above the toolbar
 			foreach (var badge in badges)
 			{
-				badge.Margin = new Thickness(0);
+				badge.Margin = new Microsoft.UI.Xaml.Thickness(0);
 			}
 
 			await Task.Delay(TimeSpan.FromSeconds(1));
