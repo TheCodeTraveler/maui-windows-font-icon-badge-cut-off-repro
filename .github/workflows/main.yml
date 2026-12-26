@@ -1,0 +1,65 @@
+name: Repro on main
+
+# The same checks against a nightly .NET MAUI package built from dotnet/maui's main branch.
+# Nightly packages expire from the feed, so this workflow runs only by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  SdkVersion: '12.0.100-alpha.1.26624.101'
+  MauiVersion: '12.0.0-ci.main.26625.7'
+
+jobs:
+  windows:
+    name: 'main: ${{ matrix.leg }}'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [bug, control, workaround]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the .NET 12 SDK and the .NET MAUI Windows workload from main
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Remove-Item global.json
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP/dotnet-install.ps1"
+          $dotnet = "$env:RUNNER_TEMP/dotnet12"
+          & "$env:RUNNER_TEMP/dotnet-install.ps1" -Version $env:SdkVersion -InstallDir $dotnet
+          "DOTNET_ROOT=$dotnet" >> $env:GITHUB_ENV
+          "DOTNET_MULTILEVEL_LOOKUP=0" >> $env:GITHUB_ENV
+          $dotnet >> $env:GITHUB_PATH
+          $feeds = 'dotnet12', 'dotnet12-transport', 'dotnet-public' | ForEach-Object { "<add key=`"$_`" value=`"https://pkgs.dev.azure.com/dnceng/public/_packaging/$_/nuget/v3/index.json`" />" }
+          "<?xml version=`"1.0`" encoding=`"utf-8`"?><configuration><packageSources><clear />$feeds<add key=`"nuget.org`" value=`"https://api.nuget.org/v3/index.json`" /></packageSources></configuration>" | Set-Content nuget.config
+          "{`"microsoft.net.sdk.maui`":`"$env:MauiVersion/12.0.100-alpha.1`"}" | Set-Content "$env:RUNNER_TEMP/rollback.json"
+          & "$dotnet/dotnet.exe" workload install maui-windows --from-rollback-file "$env:RUNNER_TEMP/rollback.json" --configfile nuget.config --skip-sign-check
+
+      - name: Versions
+        run: |
+          dotnet --version
+          dotnet workload list
+
+      - name: Build
+        run: |
+          (Get-Content Repro.csproj -Raw) -replace 'net11.0-windows', 'net12.0-windows' -replace '<MauiVersion>.*</MauiVersion>', "<MauiVersion>$env:MauiVersion</MauiVersion>" | Set-Content Repro.csproj
+          dotnet build Repro.csproj -c Release -r win-x64 --self-contained -p:WindowsAppSDKSelfContained=true
+          $dll = Get-ChildItem -Recurse -Filter Microsoft.Maui.Controls.dll bin/Release | Select-Object -First 1
+          "Microsoft.Maui.Controls $($dll.VersionInfo.ProductVersion)"
+
+      - name: Run and measure
+        timeout-minutes: 15
+        run: ./ci/run-windows.ps1 -Leg ${{ matrix.leg }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: main-${{ matrix.leg }}
+          path: results
+          if-no-files-found: error
