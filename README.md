@@ -10,7 +10,7 @@ var item = new ToolbarItem
 ```
 
 The top 4 of the badge's 16 units are above the toolbar and are clipped away. A dot badge (`BadgeText = ""`) is not visible at all.
-It worked in .NET MAUI 11.0.0 with a font registered by the app. It is cut off since 11.0.10.
+The `"3"` badge was whole on .NET MAUI 11.0.0. It is cut off on 11.0.10 and later.
 
 | File icon (whole) | Font icon (cut off) | Font icon, badge margin 0 |
 | --- | --- | --- |
@@ -40,9 +40,9 @@ Badge size and visible part in screen pixels, `BadgeText = "3"` (`""` for the do
 
 CI runs (green only when every case matches):
 
-- [11.0.20](CI_URL): a bug, a control and a workaround job.
-- [main, `12.0.0-ci.main.26625.7` (562b128)](MAIN_URL): same results.
-- [11.0.0 and 11.0.10](EARLIER_URL): whole on 11.0.0, cut off on 11.0.10. On 11.0.0 the unregistered font's glyph is not drawn, and its dot badge has no size.
+- [11.0.20](https://github.com/TheCodeTraveler/maui-windows-font-icon-badge-cut-off-repro/actions/runs/51904989913): a bug, a control and a workaround job.
+- [main, `12.0.0-ci.main.26625.7` (562b128)](https://github.com/TheCodeTraveler/maui-windows-font-icon-badge-cut-off-repro/actions/runs/51903389901): same results.
+- [11.0.0 and 11.0.10](https://github.com/TheCodeTraveler/maui-windows-font-icon-badge-cut-off-repro/actions/runs/51905002909): whole on 11.0.0, cut off on 11.0.10. On 11.0.0 the unregistered font's glyph is not drawn, and its dot badge has no size.
 
 ## Why
 
