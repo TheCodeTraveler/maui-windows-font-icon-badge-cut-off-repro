@@ -1,5 +1,7 @@
 # .NET MAUI: on Windows the badge of a ToolbarItem with a font icon is cut off
 
+Reported as [dotnet/maui#42504](https://github.com/dotnet/maui/issues/42504).
+
 ```csharp
 var item = new ToolbarItem
 {
