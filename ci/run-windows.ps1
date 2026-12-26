@@ -20,6 +20,8 @@ foreach ($scale in 100, 150) {
     foreach ($case in $legs[$Leg].Keys | Sort-Object) {
         $name = "$case-$scale"
         $expected = if ($Expect) { $Expect } else { $legs[$Leg][$case] }
+        # Before 11.0.10 the dot on an unregistered font's icon gets no size at all, which is neither whole nor cut off
+        if ($Expect -eq 'whole' -and $case -eq 'font-dot') { $expected = 'no size' }
         $log = "$results/$name.log"
         $app = Start-Repro $case $log
         $screen = Get-Screen
@@ -49,7 +51,8 @@ foreach ($scale in 100, 150) {
         Stop-Process -Id $app.Id -Force
         Start-Sleep 2
 
-        $actual = if ($height -le $fullHeight - 2) { 'cut off' }
+        $actual = if ($fullHeight -eq 0) { 'no size' }
+        elseif ($height -le $fullHeight - 2) { 'cut off' }
         elseif ([Math]::Abs($height - $fullHeight) -le 1.5 -and [Math]::Abs($width - $fullWidth) -le 1.5) { 'whole' }
         else { 'something else' }
 
