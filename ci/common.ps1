@@ -11,14 +11,16 @@ public static class Native {
     [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, int param, IntPtr value, uint flags);
 
     // Bounding box of the magenta pixels of a 32-bit picture: left, top, right, bottom, count
-    public static int[] FindMagenta(IntPtr scan0, int width, int height) {
+    public static int[] FindMagenta(IntPtr scan0, int width, int height, int fromX, int fromY, int toX, int toY) {
         var pixels = new int[width * height];
         Marshal.Copy(scan0, pixels, 0, pixels.Length);
         int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1, count = 0;
         for (var i = 0; i < pixels.Length; i++) {
             int r = (pixels[i] >> 16) & 255, g = (pixels[i] >> 8) & 255, b = pixels[i] & 255;
-            if (r < 200 || g > 80 || b < 200) continue;
+            // Red and blue well above green keeps the soft edge of a small circle
+            if (r - g < 80 || b - g < 80 || Math.Abs(r - b) > 40) continue;
             int x = i % width, y = i / width;
+            if (x < fromX || x >= toX || y < fromY || y >= toY) continue;
             left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); bottom = Math.Max(bottom, y); count++;
         }
         return new[] { left, top, right, bottom, count };
@@ -80,9 +82,10 @@ function Save-Crop($bitmap, $x, $y, $width, $height, $path) {
     $crop.Dispose()
 }
 
-function Find-Magenta($bitmap) {
+# Looks only inside the app's window
+function Find-Magenta($bitmap, $x, $y, $width, $height) {
     $data = $bitmap.LockBits([System.Drawing.Rectangle]::new(0, 0, $bitmap.Width, $bitmap.Height), 'ReadOnly', 'Format32bppArgb')
-    $box = [Native]::FindMagenta($data.Scan0, $bitmap.Width, $bitmap.Height)
+    $box = [Native]::FindMagenta($data.Scan0, $bitmap.Width, $bitmap.Height, $x, $y, $x + $width, $y + $height)
     $bitmap.UnlockBits($data)
     $box
 }

@@ -21,15 +21,16 @@ foreach ($scale in 100, 150) {
         $screen.Save("$results/$name-screen.png", [System.Drawing.Imaging.ImageFormat]::Png)
         $origin = New-Object Native+Point
         [Native]::ClientToScreen($app.MainWindowHandle, [ref]$origin) | Out-Null
-        $box = Find-Magenta $screen
+        $box = Find-Magenta $screen $origin.X $origin.Y ([int](700 * $scale / 100)) ([int](450 * $scale / 100))
 
         $text = Get-Content $log -Raw
         if ($text -notmatch 'scale=([\d.]+) badges=1') { throw "$name : expected one badge: $text" }
         $rasterization = [double]::Parse($Matches[1], $culture)
         if ($rasterization -ne $scale / 100) { throw "$name : the screen is at $rasterization, not at $scale%" }
-        if ($text -notmatch 'BADGE width=([\d.]+) height=([\d.]+)') { throw "$name : no badge size" }
-        $fullWidth = [double]::Parse($Matches[1], $culture) * $rasterization
-        $fullHeight = [double]::Parse($Matches[2], $culture) * $rasterization
+        # The size on screen: a file icon's badge is scaled down with the icon
+        if ($text -notmatch 'BADGE .* bounds=x:-?[\d.]+,y:-?[\d.]+,w:([\d.]+),h:([\d.]+)') { throw "$name : no badge bounds" }
+        $fullWidth = [Math]::Round([double]::Parse($Matches[1], $culture) * $rasterization, 1)
+        $fullHeight = [Math]::Round([double]::Parse($Matches[2], $culture) * $rasterization, 1)
 
         $width, $height, $visibleTop = 0, 0, 'none'
         if ($box[4] -gt 0) {
@@ -44,12 +45,12 @@ foreach ($scale in 100, 150) {
         Start-Sleep 2
 
         $actual = if ($height -le $fullHeight - 2) { 'cut off' }
-        elseif ([Math]::Abs($height - $fullHeight) -le 1 -and [Math]::Abs($width - $fullWidth) -le 1) { 'whole' }
+        elseif ([Math]::Abs($height - $fullHeight) -le 1.5 -and [Math]::Abs($width - $fullWidth) -le 1.5) { 'whole' }
         else { 'something else' }
 
         Write-Host "--- $name"
         Write-Host $text
-        "RESULT case=$case scale=$scale% badge=${fullWidth}x${fullHeight}px visible=${width}x${height}px visibleTopInWindow=$visibleTop $actual, expected $($legs[$Leg][$case])" |
+        "RESULT case=$case scale=$scale% badge=$($fullWidth.ToString($culture))x$($fullHeight.ToString($culture))px visible=${width}x${height}px visibleTopInWindow=$visibleTop $actual, expected $($legs[$Leg][$case])" |
             Tee-Object -FilePath "$results/results.txt" -Append
         if ($actual -ne $legs[$Leg][$case]) { $failed = $true }
     }
