@@ -1,5 +1,9 @@
 # Runs the cases of one leg, measures the badge on a picture of the screen and checks it against what is expected
-param([Parameter(Mandatory)][ValidateSet('bug', 'control', 'workaround')][string]$Leg)
+param(
+    [Parameter(Mandatory)][ValidateSet('bug', 'control', 'workaround')][string]$Leg,
+    # Older .NET MAUI versions draw some of these differently, so the regression check says what it expects
+    [ValidateSet('cut off', 'whole')][string]$Expect
+)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
@@ -15,6 +19,7 @@ foreach ($scale in 100, 150) {
     Set-Scale $scale
     foreach ($case in $legs[$Leg].Keys | Sort-Object) {
         $name = "$case-$scale"
+        $expected = if ($Expect) { $Expect } else { $legs[$Leg][$case] }
         $log = "$results/$name.log"
         $app = Start-Repro $case $log
         $screen = Get-Screen
@@ -50,9 +55,9 @@ foreach ($scale in 100, 150) {
 
         Write-Host "--- $name"
         Write-Host $text
-        "RESULT case=$case scale=$scale% badge=$($fullWidth.ToString($culture))x$($fullHeight.ToString($culture))px visible=${width}x${height}px visibleTopInWindow=$visibleTop $actual, expected $($legs[$Leg][$case])" |
+        "RESULT case=$case scale=$scale% badge=$($fullWidth.ToString($culture))x$($fullHeight.ToString($culture))px visible=${width}x${height}px visibleTopInWindow=$visibleTop $actual, expected $($expected)" |
             Tee-Object -FilePath "$results/results.txt" -Append
-        if ($actual -ne $legs[$Leg][$case]) { $failed = $true }
+        if ($actual -ne $expected) { $failed = $true }
     }
 }
 
